@@ -1,0 +1,91 @@
+-- ========================================
+-- Setup: Create Table FeePayments
+-- ========================================
+DROP TABLE IF EXISTS FeePayments;
+
+CREATE TABLE FeePayments (
+    payment_id INT PRIMARY KEY,
+    student_name VARCHAR(100) NOT NULL,
+    amount DECIMAL(10,2) CHECK (amount > 0),
+    payment_date DATE NOT NULL
+);
+
+-- ========================================
+-- Part A: Insert Valid Payments in a Transaction
+-- Demonstrates: Atomicity + Durability
+-- ========================================
+BEGIN TRANSACTION;
+
+INSERT INTO FeePayments (payment_id, student_name, amount, payment_date) VALUES 
+    (1, 'Ashish', 5000.00, '2024-06-01'),
+    (2, 'Smaran', 4500.00, '2024-06-02'),
+    (3, 'Vaibhav', 5500.00, '2024-06-03');
+
+COMMIT;
+
+
+-- ========================================
+-- Part B: Demonstrate ROLLBACK for Failed Insert (duplicate ID)
+-- Demonstrates: Atomicity + Consistency
+-- ========================================
+BEGIN TRANSACTION;
+
+-- First insert is valid
+INSERT INTO FeePayments (payment_id, student_name, amount, payment_date)
+VALUES (4, 'Kiran', 4700.00, '2024-06-05');
+
+-- Second insert fails: duplicate ID (1), and negative amount (fails CHECK)
+INSERT INTO FeePayments (payment_id, student_name, amount, payment_date)
+VALUES (1, 'Ashish', -1000.00, '2024-06-06');
+
+-- Error occurs → rollback
+ROLLBACK;
+
+
+-- ========================================
+-- Part C: Partial Failure (NULL student_name)
+-- Demonstrates: Atomicity + Consistency
+-- ========================================
+BEGIN TRANSACTION;
+
+-- Valid insert
+INSERT INTO FeePayments (payment_id, student_name, amount, payment_date)
+VALUES (5, 'Sneha', 4700.00, '2024-06-08');
+
+-- Invalid insert: NULL student_name (violates NOT NULL)
+INSERT INTO FeePayments (payment_id, student_name, amount, payment_date)
+VALUES (6, NULL, 4900.00, '2024-06-09');
+
+-- Error occurs → rollback
+ROLLBACK;
+
+
+-- ========================================
+-- Part D: Combined Success & Failure
+-- Demonstrates: Full ACID (Atomicity, Consistency, Isolation, Durability)
+-- ========================================
+
+-- Successful transaction
+BEGIN TRANSACTION;
+INSERT INTO FeePayments (payment_id, student_name, amount, payment_date)
+VALUES 
+    (7, 'Sneha', 4700.00, '2024-06-08'),
+    (8, 'Arjun', 4900.00, '2024-06-09');
+COMMIT;
+
+-- Failed transaction (duplicate ID 8)
+BEGIN TRANSACTION;
+
+INSERT INTO FeePayments (payment_id, student_name, amount, payment_date)
+VALUES 
+    (8, 'Amit', 4800.00, '2024-06-10'), -- duplicate
+    (9, 'Meera', 5100.00, '2024-06-11');
+
+ROLLBACK;
+
+
+-- ========================================
+-- Final State Check
+-- Only successfully committed records will appear
+-- ========================================
+SELECT * FROM FeePayments ORDER BY payment_id;
